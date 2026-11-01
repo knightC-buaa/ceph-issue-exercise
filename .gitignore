@@ -1,0 +1,15 @@
+# build artifacts
+test_public
+*.o
+*.d
+*.a
+*.so
+*.out
+a.out
+build/
+
+# editor
+.vscode/
+.idea/
+*.swp
+*~
