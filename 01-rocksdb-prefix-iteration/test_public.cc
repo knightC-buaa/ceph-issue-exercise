@@ -12,7 +12,7 @@ namespace
 #define CHECK(cond)                                                                                                    \
     do {                                                                                                               \
         if (!(cond)) {                                                                                                 \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                                       \
+            std::fprintf(stderr, "FAIL %s:%d [%s()]: %s\n", __FILE__, __LINE__, __func__, #cond);                      \
             ++failures;                                                                                                \
         }                                                                                                              \
     } while (0)
@@ -22,7 +22,7 @@ namespace
         std::vector<std::string> out;
         for (; it.valid(); it.next()) {
             auto k = it.key();
-            out.emplace_back(k.data(), k.size());
+            out.emplace_back(k.data(), k.size());  // 隐式构造string, 把只读的string_view转化为"拥有"性质的string
         }
         return out;
     }

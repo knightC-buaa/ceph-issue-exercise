@@ -31,6 +31,7 @@ namespace kv
         return out;
     }
 
+    // TODO 实现存在问题
     bool prefix_end(std::string_view prefix, std::string* out)
     {
         *out = to_string(prefix);
@@ -129,8 +130,8 @@ namespace kv
 
     Store::Iterator Store::iterate_wholespace(std::string_view prefix) const
     {
-        // Whole-space path: locate the first key >= prefix and let in_prefix()
-        // decide where the matching range ends.
+        // 全空间路径：定位第一个 >= prefix 的键，由 in_prefix()
+        // 决定匹配区间在哪里结束。
         auto it = db_.lower_bound(to_string(prefix));
         ++keys_scanned_;
         return Iterator(this, to_string(prefix), {}, {}, it, db_.end());
@@ -143,7 +144,7 @@ namespace kv
         bool has_hi = false;
 
         if (prefix.empty()) {
-            // Whole-store iteration: start/end are raw composite keys.
+            // 全存储迭代：start/end 都是原始复合键。
             if (!end.empty()) {
                 hi = to_string(end);
                 has_hi = true;
