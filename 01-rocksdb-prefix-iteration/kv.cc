@@ -31,11 +31,28 @@ namespace kv
         return out;
     }
 
-    // TODO 实现存在问题
     bool prefix_end(std::string_view prefix, std::string* out)
     {
-        *out = to_string(prefix);
-        out->push_back('\xff');
+        if (prefix.size() == 0)
+            return false;
+
+        // 接下来 对out进行 +1 操作, 从尾部开始, 遇到/xff就会向前进位, 随后尾部的所有的/x00都要清理掉
+        // 如果prefix全部都是/xff, 那么也会返回false
+        int i = prefix.size() - 1;
+        for (; i >= 0; --i) {
+            if (prefix[i] == (char)0xff)
+                continue;
+            else
+                break;
+        }
+        // 假如prefix全部都是/xff, 那么会一直continue, i最后会变成-1
+        if (i == -1)
+            return false;
+
+        // 其余情况下i会停留在第一个不是/xff的地方
+        *out = to_string(prefix.substr(0, i + 1));
+        (*out)[i] += 1;
+
         return true;
     }
 
@@ -76,7 +93,16 @@ namespace kv
         if (prefix_.empty()) {
             return true;
         }
-        return composite.compare(0, prefix_.size(), prefix_) == 0;
+        if (composite.compare(0, prefix_.size(), prefix_) != 0) {
+            return false;
+        }
+        if (composite.substr(prefix_.size()).size() == 0) {
+            return false;
+        }
+        if (composite.substr(prefix_.size())[0] != '\0') {
+            return false;
+        }
+        return true;
     }
 
     void Store::Iterator::skip_to_start()
@@ -150,7 +176,11 @@ namespace kv
                 has_hi = true;
             }
         } else {
-            lo = combine(prefix, "");
+            if (!start.empty()) {
+                lo = combine(prefix, start);
+            } else {
+                lo = combine(prefix, "");
+            }
             if (!end.empty()) {
                 hi = combine(prefix, end);
                 has_hi = true;

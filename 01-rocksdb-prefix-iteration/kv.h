@@ -13,7 +13,7 @@ namespace kv
     // 因此 prefix 或 key 中可能出现任意字节（包括 '\0' 和 '\xff'）。
     std::string combine(std::string_view prefix, std::string_view key);
 
-    // 严格大于所有以 `prefix` 开头的字符串的最小字符串。
+    // 严格大于所有以 `prefix` 开头的字符串 的最小字符串。例如prefix = "A", 则prefix_end = "B"
     // 不存在这样的字符串时返回 false。
     bool prefix_end(std::string_view prefix, std::string* out);
 
@@ -42,7 +42,6 @@ namespace kv
                      Map::const_iterator limit);
 
             bool in_prefix(std::string_view composite) const;
-            // TODO 看样子是将it 移动到prefix+start这里, 但是我认为其实现存在问题
             void skip_to_start();
 
             const Store* store_;
