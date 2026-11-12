@@ -23,7 +23,8 @@ JD 见 [`../jd-星辰天合.md`](../jd-星辰天合.md)，差距分析见 [`../g
 ## 目录约定
 
 - `NN-topic-slug/`：一个练习单元，编号递增，slug 说明主题。
-- 每个单元自带 `README.md`、源码、公开测试和 `Makefile`。
+- 每个单元自带 `README.md`、骨架源码、公开测试、`test_fixture.h` 和 `Makefile`。
+- `common/test_util.h`：公共测试工具（`CHECK` / `report` / `bytes`），所有单元和隐藏用例共用。
 - 单元 `README.md` 是题面、约束和评分的唯一来源。
 - 练习索引和进度只在本文件维护。
 - 注释语言：练习 02/03 用中文注释，04 起用英文；标识符和公开 API 保持英文。

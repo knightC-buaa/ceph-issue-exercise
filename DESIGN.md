@@ -20,10 +20,15 @@ NN-topic-slug/
   README.md          题面、约束、评分、岗位映射
   <skeleton>.h/.cc   骨架，可编译、可运行
   test_public.cc     公开测试，用户不能改
+  test_fixture.h     单元专用测试数据 / 构造器 / 比较器
   Makefile           make test
+
+common/
+  test_util.h        公共测试工具：CHECK / report / bytes
 ```
 
-- 单元自包含，不依赖其他单元。
+- 单元自包含业务逻辑，但测试工具不重复：通用断言放 `common/test_util.h`，单元专用构造器放 `<unit>/test_fixture.h`。
+- 公开测试和隐藏测试都复用同一个 fixture + 公共断言，不要在测试文件里再定义 `CHECK`、`failures` 或同名 helper。
 - 不要求编译完整 Ceph；用简化模型覆盖目标语义。
 - 骨架里的基础设施（如 IO、KV、分配器）必须正确；缺陷只放在用户要修的部分。
 
@@ -51,6 +56,8 @@ NN-topic-slug/
 
 ## 5. 测试设计规则
 
+- 测试入口统一用 `RUN_TEST(fn)` 调用；失败输出显示当前用例名（`case_XX` / `test_XX`），而不是中间 helper 名。
+- 通用断言只在 `common/test_util.h`；单元专用构造器只在 `<unit>/test_fixture.h`；测试文件里不要重复定义 `CHECK`、`failures` 或同名 helper。
 - 公开测试是契约；隐藏测试覆盖边界、失败路径、崩溃窗口、随机压力。
 - 隐藏测试只依赖公开 API，不依赖内部实现。
 - 参考实现必须 public + hidden 全过。
@@ -145,10 +152,12 @@ JD / 面试 / 线上观测
 .hidden-case/NN-topic/
   hidden_test.cc
   reference/<skeleton>.cc
-  reference/<skeleton>.h
   notes.md
   run.sh
 ```
+
+- 参考实现只放 `.cc`，头文件复用单元目录的 `<skeleton>.h`；不要复制一份头文件，避免两处漂移。
+- 隐藏测试复用 `../../common/test_util.h` 和单元 `test_fixture.h`；`run.sh` 用 `-I"$unit"` 找到它们。
 
 `run.sh` 用法：
 

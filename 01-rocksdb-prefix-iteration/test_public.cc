@@ -1,31 +1,14 @@
+#include "../common/test_util.h"
 #include "kv.h"
+#include "test_fixture.h"
 
-#include <cstdio>
 #include <string>
 #include <vector>
 
 namespace
 {
 
-    int failures = 0;
-
-#define CHECK(cond)                                                                                                    \
-    do {                                                                                                               \
-        if (!(cond)) {                                                                                                 \
-            std::fprintf(stderr, "FAIL %s:%d [%s()]: %s\n", __FILE__, __LINE__, __func__, #cond);                      \
-            ++failures;                                                                                                \
-        }                                                                                                              \
-    } while (0)
-
-    std::vector<std::string> collect(kv::Store::Iterator it)
-    {
-        std::vector<std::string> out;
-        for (; it.valid(); it.next()) {
-            auto k = it.key();
-            out.emplace_back(k.data(), k.size());  // 隐式构造string, 把只读的string_view转化为"拥有"性质的string
-        }
-        return out;
-    }
+    using test_fixture_01::collect;
 
     void case_01()
     {
@@ -178,23 +161,18 @@ namespace
 
 int main()
 {
-    case_01();
-    case_02();
-    case_03();
-    case_04();
-    case_05();
-    case_06();
-    case_07();
-    case_08();
-    case_09();
-    case_10();
-    case_11();
-    case_12();
+    RUN_TEST(case_01);
+    RUN_TEST(case_02);
+    RUN_TEST(case_03);
+    RUN_TEST(case_04);
+    RUN_TEST(case_05);
+    RUN_TEST(case_06);
+    RUN_TEST(case_07);
+    RUN_TEST(case_08);
+    RUN_TEST(case_09);
+    RUN_TEST(case_10);
+    RUN_TEST(case_11);
+    RUN_TEST(case_12);
 
-    if (failures == 0) {
-        std::printf("all public tests passed\n");
-        return 0;
-    }
-    std::fprintf(stderr, "%d public test(s) failed\n", failures);
-    return 1;
+    return test_util::report("public tests");
 }

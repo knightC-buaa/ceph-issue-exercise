@@ -1,35 +1,15 @@
+#include "../common/test_util.h"
 #include "store.h"
+#include "test_fixture.h"
 
-#include <cstdio>
 #include <string>
 
 namespace
 {
-    int failures = 0;
 
-#define CHECK(cond)                                                                                                    \
-    do {                                                                                                               \
-        if (!(cond)) {                                                                                                 \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                                       \
-            ++failures;                                                                                                \
-        }                                                                                                              \
-    } while (0)
-
-    constexpr uint64_t B = bs::kBlockSize;
-
-    std::string blk(char c)
-    {
-        return std::string(bs::kBlockSize, c);
-    }
-
-    std::string blocks(std::initializer_list<char> cs)
-    {
-        std::string s;
-        for (char c : cs) {
-            s += blk(c);
-        }
-        return s;
-    }
+    using test_fixture_03::B;
+    using test_fixture_03::blk;
+    using test_fixture_03::blocks;
 
     void case_01_basic()
     {
@@ -180,23 +160,18 @@ namespace
 
 int main()
 {
-    case_01_basic();
-    case_02_spanning_overwrite();
-    case_03_single_extent_overwrite();
-    case_04_gap_and_extend();
-    case_05_crash_before_commit();
-    case_06_crash_after_commit_before_sync();
-    case_07_reopen_idempotent();
-    case_08_failed_write_no_leak();
-    case_09_out_of_space();
-    case_10_zero_length();
-    case_11_alignment();
-    case_12_read_gap();
+    RUN_TEST(case_01_basic);
+    RUN_TEST(case_02_spanning_overwrite);
+    RUN_TEST(case_03_single_extent_overwrite);
+    RUN_TEST(case_04_gap_and_extend);
+    RUN_TEST(case_05_crash_before_commit);
+    RUN_TEST(case_06_crash_after_commit_before_sync);
+    RUN_TEST(case_07_reopen_idempotent);
+    RUN_TEST(case_08_failed_write_no_leak);
+    RUN_TEST(case_09_out_of_space);
+    RUN_TEST(case_10_zero_length);
+    RUN_TEST(case_11_alignment);
+    RUN_TEST(case_12_read_gap);
 
-    if (failures == 0) {
-        std::printf("all public tests passed\n");
-        return 0;
-    }
-    std::fprintf(stderr, "%d public test(s) failed\n", failures);
-    return 1;
+    return test_util::report("public tests");
 }

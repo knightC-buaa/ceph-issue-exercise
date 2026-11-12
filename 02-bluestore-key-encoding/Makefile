@@ -5,7 +5,7 @@ CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wextra
 
 all: test
 
-test_public: key_codec.cc test_public.cc key_codec.h
+test_public: key_codec.cc test_public.cc key_codec.h test_fixture.h ../common/test_util.h
 	$(CXX) $(CXXFLAGS) -o $@ key_codec.cc test_public.cc
 
 test: test_public

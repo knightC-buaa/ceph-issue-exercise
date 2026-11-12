@@ -1,59 +1,20 @@
+#include "../common/test_util.h"
 #include "key_codec.h"
+#include "test_fixture.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdio>
 #include <limits>
 #include <string>
 #include <vector>
 
 namespace
 {
-    int failures = 0;
 
-#define CHECK(cond)                                                                                                    \
-    do {                                                                                                               \
-        if (!(cond)) {                                                                                                 \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                                       \
-            ++failures;                                                                                                \
-        }                                                                                                              \
-    } while (0)
-
-    std::string bytes(std::initializer_list<int> xs)
-    {
-        std::string s;
-        for (int x : xs) {
-            s.push_back(static_cast<char>(x));
-        }
-        return s;
-    }
-
-    bs::ObjectKey make_key()
-    {
-        bs::ObjectKey k;
-        k.shard = 3;
-        k.pool = 7;
-        k.hash = 0x12345678;
-        k.nspace = "ns";
-        k.name = "obj";
-        k.snap = 0x0102030405060708ull;
-        k.generation = 0x1112131415161718ull;
-        return k;
-    }
-
-    bool same(const bs::ObjectKey& a, const bs::ObjectKey& b)
-    {
-        return a.shard == b.shard && a.pool == b.pool && a.hash == b.hash && a.nspace == b.nspace && a.name == b.name &&
-               a.snap == b.snap && a.generation == b.generation;
-    }
-
-    void check_order(const bs::ObjectKey& a, const bs::ObjectKey& b)
-    {
-        int logical = bs::compare_logical(a, b);
-        int encoded = bs::encode_object(a).compare(bs::encode_object(b));
-        CHECK((logical < 0) == (encoded < 0));
-        CHECK((logical == 0) == (encoded == 0));
-    }
+    using test_fixture_02::check_order;
+    using test_fixture_02::make_key;
+    using test_fixture_02::same;
+    using test_util::bytes;
 
     void case_01_roundtrip()
     {
@@ -333,23 +294,18 @@ namespace
 
 int main()
 {
-    case_01_roundtrip();
-    case_02_numeric_order();
-    case_03_signed_order();
-    case_04_binary_strings();
-    case_05_prefix_grouping();
-    case_06_omap_order();
-    case_07_decode_invalid();
-    case_08_suffixes();
-    case_09_pool_extremes();
-    case_10_empty_strings();
-    case_11_full_order();
-    case_12_shard_range();
+    RUN_TEST(case_01_roundtrip);
+    RUN_TEST(case_02_numeric_order);
+    RUN_TEST(case_03_signed_order);
+    RUN_TEST(case_04_binary_strings);
+    RUN_TEST(case_05_prefix_grouping);
+    RUN_TEST(case_06_omap_order);
+    RUN_TEST(case_07_decode_invalid);
+    RUN_TEST(case_08_suffixes);
+    RUN_TEST(case_09_pool_extremes);
+    RUN_TEST(case_10_empty_strings);
+    RUN_TEST(case_11_full_order);
+    RUN_TEST(case_12_shard_range);
 
-    if (failures == 0) {
-        std::printf("all public tests passed\n");
-        return 0;
-    }
-    std::fprintf(stderr, "%d public test(s) failed\n", failures);
-    return 1;
+    return test_util::report("public tests");
 }
