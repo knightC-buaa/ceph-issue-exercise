@@ -13,3 +13,6 @@ build/
 .idea/
 *.swp
 *~
+
+# hidden judging material
+.hidden-case/

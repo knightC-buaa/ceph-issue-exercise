@@ -26,20 +26,29 @@ JD 见 [`../jd-星辰天合.md`](../jd-星辰天合.md)，差距分析见 [`../g
 - 每个单元自带 `README.md`、源码、公开测试和 `Makefile`。
 - 单元 `README.md` 是题面、约束和评分的唯一来源。
 - 练习索引和进度只在本文件维护。
+- 注释语言：练习 02/03 用中文注释，04 起用英文；标识符和公开 API 保持英文。
+- 出题规范见 [`DESIGN.md`](DESIGN.md)；判题材料在 `.hidden-case/`（gitignored，用户不要看）。
+
+## 判题材料
+
+- `DESIGN.md`：出题方法、测试规则、不剧透规则、新会话检查清单。
+- `.hidden-case/`：隐藏用例、参考实现、issue 的详细映射与上游锚点。已加入 `.gitignore`，不进入仓库历史。
 
 ## 练习索引
 
-| # | 单元 | 主题 | 难度 | 状态 |
-|---|---|---|---|---|
-| 01 | [01-rocksdb-prefix-iteration](01-rocksdb-prefix-iteration/) | RocksDB 前缀迭代 | ★★ | 进行中 |
-| 02 | 02-bluestore-key-encoding | BlueStore 键编码与排序 | ★★ | 未开始 |
-| 03 | 03-bluestore-write-path-deferred | BlueStore 写路径与 deferred | ★★★ | 未开始 |
-| 04 | 04-bluestore-allocator-coalescing | 分配器合并与碎片 | ★★ | 未开始 |
-| 05 | 05-bluefs-log-replay | BlueFS 日志重放与并发 | ★★★ | 未开始 |
-| 06 | 06-rocksdb-tuning-cf-sharding | RocksDB 调优与列族分片 | ★★★ | 未开始 |
-| 加练 | 07-shared-blob-snapshot | 共享 Blob 与快照删除 | ★★★★ | 可选 |
+| # | 单元 | 主题 | 难度 | Ceph issue | 状态 |
+|---|---|---|---|---|---|
+| 01 | [01-rocksdb-prefix-iteration](01-rocksdb-prefix-iteration/) | RocksDB 前缀迭代 | ★★ | 58463, 58274 | 代码完成（定位待补） |
+| 02 | [02-bluestore-key-encoding](02-bluestore-key-encoding/) | BlueStore 键编码与排序 | ★★ | 43174 | 待做 |
+| 03 | [03-bluestore-write-path-deferred](03-bluestore-write-path-deferred/) | BlueStore 写路径与 deferred | ★★★ | 64443, 68060 | 待做 |
+| 04 | 04-bluestore-allocator-coalescing | 分配器合并与碎片 | ★★ | 61949, 62815, 75028 | 未开始 |
+| 05 | 05-bluefs-log-replay | BlueFS 日志重放与并发 | ★★★ | 70747, 69481 | 未开始 |
+| 06 | 06-rocksdb-tuning-cf-sharding | RocksDB 调优与列族分片 | ★★★ | 64511, 70390, 71609 | 未开始 |
+| 加练 | 07-shared-blob-snapshot | 共享 Blob 与快照删除 | ★★★★ | 70390（部分） | 可选 |
 
 难度口径：★★ 45–90 分钟；★★★ 90–150 分钟；★★★★ 2 小时以上，可选。
+
+issue 号对应 `~/code/openSource/ceph` 中已修复的问题；详细映射（本地缺陷、上游 file:line、commit）见 `.hidden-case/<unit>/notes.md`。
 
 ## 两条线
 
