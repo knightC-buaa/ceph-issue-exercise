@@ -14,6 +14,9 @@ namespace bs
 {
     namespace
     {
+        constexpr char kSep = '!';
+        constexpr char kHexDigits[] = "0123456789ABCDEF";
+
         // 把 uint64 拆成 8 个字节追加到 out。
         //
         // 格式要求：字节串的字典序要和数值序一致。多字节整数只有按
@@ -25,8 +28,11 @@ namespace bs
         void append_u64(std::string* out, uint64_t v)
         {
             for (int i = 0; i < 8; ++i) {
-                out->push_back(static_cast<char>(v & 0xff));
-                v >>= 8;
+                out->push_back(static_cast<char>((v & 0xff00000000000000ull) >> 56));
+                // tmp = v & 0xff00000000000000ull 取出最高位字节;
+                // tmp >> 56 右移7个字节 把tmp尾部的56个二进制0去掉
+                v <<= 8;
+                // v左移一个字节 下一轮开始取新的最高位字节
             }
         }
 
@@ -34,8 +40,9 @@ namespace bs
         void append_u32(std::string* out, uint32_t v)
         {
             for (int i = 0; i < 4; ++i) {
-                out->push_back(static_cast<char>(v & 0xff));
-                v >>= 8;
+                // 参见append_u64()的注释
+                out->push_back(static_cast<char>((v & 0xff000000u) >> 24));
+                v <<= 8;
             }
         }
 
@@ -72,7 +79,7 @@ namespace bs
         // 这里直接把 int32_t 截成 char，只保留最低 8 位的原始值。
         void append_shard(std::string* out, int32_t shard)
         {
-            out->push_back(static_cast<char>(shard));
+            out->push_back(static_cast<uint8_t>(shard + 0x80));
         }
 
         // pool 占 8 字节，按 uint64 写入。
@@ -83,7 +90,7 @@ namespace bs
         // 这里只做了有符号到无符号的转换。
         void append_pool(std::string* out, int64_t pool)
         {
-            append_u64(out, static_cast<uint64_t>(pool));
+            append_u64(out, static_cast<uint64_t>(pool) + 0x8000000000000000ull);
         }
 
         // 追加一个转义字符串，并在末尾写入 '!' 作为结束符。
@@ -109,6 +116,46 @@ namespace bs
             out->push_back('!');
         }
 
+        // 把一个字符串编码成「每字节两位大写十六进制 + '!'」，追加到 out。
+        //
+        // 编码格式（与 decode_escaped_double_space 互为逆操作）：
+        //   - value 的每个字节先写高 4 位、再写低 4 位，各映射成
+        //     "0123456789ABCDEF" 中的一个字符；例如 'A'(0x41) -> "41"，
+        //     0x0f -> "0F"；
+        //   - 所有字节写完后追加 '!' 作为字段结束符。
+        // 因此长度为 n 的字符串会写出 2n + 1 个字节。
+        //
+        // 这个编码同时满足两个不变量：
+        //   1. 自定界：输出字母表只有 0-9A-F 和 '!'，'!' 不会出现在内容里，
+        //      解码时遇到的第一个 '!' 必然是本字段的结束符；
+        //   2. 保序：定长两位 + 大写十六进制(字符序 '0'-'9' < 'A'-'F'，
+        //      与 nibble 数值序一致)，使编码串的字典序等于原始字节串的
+        //      字典序；'!' = 0x21 小于内容字符的最小值 '0' = 0x30，所以
+        //      短串(前缀)排在长串前，和 std::string 的比较规则一致。
+        //
+        // 与文件里 '#'/'~' 转义方案的区别：这里对每个字节都编码，不需要
+        // 标记字节，任意字节(含 '\0'、'!'、'#'、'~'、0xff)都安全，代价是
+        // 恒定 2 倍长度膨胀。
+        //
+        // 语义：只追加，不覆盖 out；out 为 nullptr 时直接返回。
+        void append_escaped_double_space(std::string* out, std::string_view value)
+        {
+            if (out == nullptr) {
+                return;
+            }
+
+            // 每个字节编码成 2 个十六进制字符，再加 1 个分隔符。
+            out->reserve(out->size() + value.size() * 2 + 1);
+
+            for (char ch : value) {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                out->push_back(kHexDigits[c >> 4]);
+                out->push_back(kHexDigits[c & 0x0F]);
+            }
+
+            out->push_back(kSep);
+        }
+
         // 十六进制字符 -> 0..15；非法字符返回 -1。
         int hex_value(char c)
         {
@@ -122,6 +169,97 @@ namespace bs
                 return c - 'A' + 10;
             }
             return -1;
+        }
+
+        // 将单个字符解析为大写十六进制值。
+        // 只接受 0-9A-F，和 encode 保持一致。
+        bool hex_value(char ch, unsigned char* value)
+        {
+            if (value == nullptr) {
+                return false;
+            }
+
+            if (ch >= '0' && ch <= '9') {
+                *value = static_cast<unsigned char>(ch - '0');
+                return true;
+            }
+
+            if (ch >= 'A' && ch <= 'F') {
+                *value = static_cast<unsigned char>(ch - 'A' + 10);
+                return true;
+            }
+
+            return false;
+        }
+
+        // 解码一个「两位一组大写十六进制 + '!' 结尾」的字段，是
+        // append_escaped_double_space 的逆操作。
+        //
+        // 从 in[*pPos] 开始，每两个十六进制字符还原成一个字节，遇到 '!'
+        // 表示字段结束。输入要求：
+        //   - 两个字符都必须属于大写十六进制 '0'-'9'、'A'-'F'；小写和
+        //     其他字符一律非法；
+        //   - '!' 之前的字符数必须是偶数(能两两成对)，否则返回 false；
+        //   - 必须存在 '!' 结束符，扫到 in 末尾仍未遇到也返回 false。
+        // 空字段 "!" 是合法的，解码结果为空串。
+        //
+        // 语义：
+        //   - 成功：解码结果覆盖写入 *out(不是追加)，*pPos 前移到 '!'
+        //     之后，指向下一个字段的起点，便于连续解析；
+        //   - 失败：返回 false，*pPos 和 *out 都保持调用前的内容(结果先
+        //     写进局部变量，成功才提交)；
+        //   - pPos 或 out 为 nullptr，或 *pPos > in.size() 时返回 false。
+        //
+        // 与旧的 decode_escaped 的区别：本函数只认全十六进制格式，不解析
+        // '#'/'~' 转义，而且是覆盖语义而不是追加语义。
+        bool decode_escaped_double_space(std::string_view in, std::size_t* pPos, std::string* out)
+        {
+            if (pPos == nullptr || out == nullptr) {
+                return false;
+            }
+
+            std::size_t pos = *pPos;
+
+            if (pos > in.size()) {
+                return false;
+            }
+
+            std::string result;
+
+            while (pos < in.size() && in[pos] != kSep) {
+                // 当前字段还没有结束，必须至少还能读到两个十六进制字符。
+                if (pos + 1 >= in.size()) {
+                    return false;
+                }
+
+                unsigned char hi = 0;
+                unsigned char lo = 0;
+
+                if (!hex_value(in[pos], &hi)) {
+                    return false;
+                }
+
+                if (!hex_value(in[pos + 1], &lo)) {
+                    return false;
+                }
+
+                const unsigned char byte = static_cast<unsigned char>((hi << 4) | lo);
+
+                result.push_back(static_cast<char>(byte));
+                pos += 2;
+            }
+
+            // 必须遇到终止分隔符。
+            if (pos >= in.size() || in[pos] != kSep) {
+                return false;
+            }
+
+            // 跳过当前字段的终止分隔符，指向下一个字段起点。
+            ++pos;
+
+            *pPos = pos;
+            *out = std::move(result);
+            return true;
         }
 
         // 解码一个转义字符串，是 append_escaped 的逆操作。
@@ -216,8 +354,8 @@ namespace bs
     std::string encode_object(const ObjectKey& key)
     {
         std::string out = encode_prefix(key);
-        append_escaped(&out, key.nspace);
-        append_escaped(&out, key.name);
+        append_escaped_double_space(&out, key.nspace);
+        append_escaped_double_space(&out, key.name);
         out.push_back('=');
         append_u64(&out, key.snap);
         append_u64(&out, key.generation);
@@ -264,10 +402,10 @@ namespace bs
 
         // 第 4、5 个字段：nspace 和 name，都是 '!' 结尾的转义字符串。
         // decode_escaped 会把 pos 推进到下一个字段的起点。
-        if (!decode_escaped(encoded, &pos, &out->nspace)) {
+        if (!decode_escaped_double_space(encoded, &pos, &out->nspace)) {
             return false;
         }
-        if (!decode_escaped(encoded, &pos, &out->name)) {
+        if (!decode_escaped_double_space(encoded, &pos, &out->name)) {
             return false;
         }
 
