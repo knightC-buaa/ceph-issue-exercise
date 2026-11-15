@@ -1,5 +1,5 @@
 CXX ?= g++
-CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wextra
+CXXFLAGS ?= -std=c++17 -O0 -g -Wall -Wextra
 
 .PHONY: all test clean
 

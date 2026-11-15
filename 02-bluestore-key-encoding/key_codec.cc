@@ -5,19 +5,32 @@
 #include <string>
 #include <string_view>
 
+// 本文件实现 key_codec.h 里描述的字节布局。公共约定：
+//   - 整数定长写入，解码时按固定偏移读取；
+//   - 字符串(变长)以 '!' 结尾，内容中的边界字节用 '#'/'~' + 两位十六进制转义；
+//   - 编码后的字节串必须和 compare_logical 的排序结果一致；
+//   - 解码函数遇到长度不足或格式非法的输入必须返回 false，不能越界读。
 namespace bs
 {
     namespace
     {
+        // 把 uint64 拆成 8 个字节追加到 out。
+        //
+        // 格式要求：字节串的字典序要和数值序一致。多字节整数只有按
+        // 「高位字节先写入」(大端)才满足这一点，因为 RocksDB 从左到右比较，
+        // 先出现的字节就是最有意义的字节。
+        //
+        // 当前实现从最低字节开始写(小端)：v & 0xff 是最低位，每轮右移 8 位，
+        // 依次写出低位到高位。
         void append_u64(std::string* out, uint64_t v)
         {
-            // 当前实现按低字节在前写入。
             for (int i = 0; i < 8; ++i) {
                 out->push_back(static_cast<char>(v & 0xff));
                 v >>= 8;
             }
         }
 
+        // 把 uint32 拆成 4 个字节追加到 out，字节顺序的约定同 append_u64。
         void append_u32(std::string* out, uint32_t v)
         {
             for (int i = 0; i < 4; ++i) {
@@ -26,6 +39,11 @@ namespace bs
             }
         }
 
+        // 从 in 的 pos 位置读 8 个字节，组装成 uint64。
+        //
+        // 这里把先读到的字节当作最高位来组装(大端读法)。
+        // 调用方必须保证 pos + 8 <= in.size()；为了解码路径简单，本函数不做
+        // 边界检查，边界由 decode_object/decode_omap 在调用前统一校验。
         uint64_t read_u64(std::string_view in, std::size_t pos)
         {
             uint64_t v = 0;
@@ -35,6 +53,7 @@ namespace bs
             return v;
         }
 
+        // 从 in 的 pos 位置读 4 个字节，组装成 uint32；边界约定同 read_u64。
         uint32_t read_u32(std::string_view in, std::size_t pos)
         {
             uint32_t v = 0;
@@ -44,25 +63,53 @@ namespace bs
             return v;
         }
 
+        // shard 编码后占 1 字节(注意：ObjectKey::shard 在内存里是 int32_t，
+        // 这里不是按内存布局拷贝，而是把取值 [-128, 127] 写成一个字节)。
+        //
+        // shard 是有符号的 [-128, 127]。字节串比较是无符号的，所以要让有符号
+        // 值的顺序在字节比较中保持正确，需要把值整体加上一个偏移，映射到
+        // [0, 255](Ceph 的实现是 +0x80)。
+        // 这里直接把 int32_t 截成 char，只保留最低 8 位的原始值。
         void append_shard(std::string* out, int32_t shard)
         {
-            // shard 占 1 字节。
             out->push_back(static_cast<char>(shard));
         }
 
+        // pool 占 8 字节，按 uint64 写入。
+        //
+        // pool 是 int64_t，可能有负数。直接转成 uint64 会让负数落在无符号区间
+        // 的最高端；要让有符号顺序和字节序一致，需要先加 2^63 偏移
+        // (Ceph 里是 pool + 0x8000000000000000ull)。
+        // 这里只做了有符号到无符号的转换。
         void append_pool(std::string* out, int64_t pool)
         {
-            // pool 占 8 字节。
             append_u64(out, static_cast<uint64_t>(pool));
         }
 
+        // 追加一个转义字符串，并在末尾写入 '!' 作为结束符。
+        //
+        // 格式规定(和下面的 decode_escaped 对应)：
+        //   - 字节 <= '#'(0x23)：写成 '#' + 两位小写十六进制，
+        //     例如 '!' 写成 "#21"、'#' 写成 "#23"、0x00 写成 "#00"；
+        //   - 字节 >= '~'(0x7e)：写成 '~' + 两位小写十六进制，
+        //     例如 '~' 写成 "~7e"、0xff 写成 "~ff"；
+        //   - 其余可打印字节原样写入。
+        // 全部写完后统一追加 '!'。
+        //
+        // 这样做有两个目的：
+        //   1. '!' 只可能作为结束符出现，解码时能无歧义地确定字符串边界；
+        //   2. 低位字节映射到 '#'(0x23) 附近、高位字节映射到 '~'(0x7e) 附近，
+        //      转义后的字节串仍保持原始字节的相对顺序，满足「编码顺序 ==
+        //      逻辑顺序」的约束。
+        //
+        // 本函数是写入端；对应的读取端是下面的 decode_escaped。
         void append_escaped(std::string* out, std::string_view value)
         {
-            // 在字符串末尾追加 '!' 作为结束符。
             out->append(value.data(), value.size());
             out->push_back('!');
         }
 
+        // 十六进制字符 -> 0..15；非法字符返回 -1。
         int hex_value(char c)
         {
             if (c >= '0' && c <= '9') {
@@ -77,6 +124,16 @@ namespace bs
             return -1;
         }
 
+        // 解码一个转义字符串，是 append_escaped 的逆操作。
+        //
+        // 从 in[*pos] 开始扫描：
+        //   - 遇到 '!'：字符串结束，*pos 移到 '!' 之后，返回 true；
+        //   - 遇到 '#' 或 '~'：后面必须紧跟两位十六进制，还原成一个原始字节；
+        //   - 其他字节：直接作为内容。
+        // 若扫描到输入末尾仍没有 '!'，或转义被截断、十六进制非法，返回 false。
+        //
+        // 成功时把解码结果追加到 out(是追加，不是覆盖)，并让 *pos 指向下一个
+        // 字段的起始位置，方便调用者连续解析多个字段。
         bool decode_escaped(std::string_view in, std::size_t* pos, std::string* out)
         {
             while (*pos < in.size()) {
@@ -106,6 +163,10 @@ namespace bs
 
     }  // namespace
 
+    // 按字段顺序做逻辑比较，返回 <0 / 0 / >0。
+    // 这是 BlueStore 期望的迭代顺序，也是编码函数要对齐的目标：
+    //   shard -> pool -> hash -> nspace -> name -> snap -> generation
+    // 注意 shard/pool 是有符号比较，snap/generation 是无符号比较。
     int compare_logical(const ObjectKey& a, const ObjectKey& b)
     {
         if (a.shard != b.shard) {
@@ -132,6 +193,10 @@ namespace bs
         return 0;
     }
 
+    // 编码固定 13 字节前缀：shard(1) + pool(8) + hash(4)。
+    // reserve(kPrefixLen) 只是预分配，避免多次扩容，对内容没有影响。
+    // 所有同一个 (shard, pool, hash) 的键都以这 13 字节开头，因此前缀可以
+    // 直接用作范围扫描的下界。
     std::string encode_prefix(const ObjectKey& key)
     {
         std::string out;
@@ -142,6 +207,12 @@ namespace bs
         return out;
     }
 
+    // 在固定前缀之后依次追加：
+    //   nspace(转义字符串) | name(转义字符串) | '=' | snap(8) | generation(8) | 'o'
+    //
+    // '=' 是 name 和 snap 之间的固定分隔标记。
+    // 'o' 是对象键的类型后缀，解码时会检查它是否出现在最后一个字节，从而
+    // 拒绝 omap 键或其他类型的键。
     std::string encode_object(const ObjectKey& key)
     {
         std::string out = encode_prefix(key);
@@ -154,6 +225,9 @@ namespace bs
         return out;
     }
 
+    // 在完整对象键之后追加 offset(4 字节) 和 'x'。
+    // 前缀相同、对象相同的 omap 条目因此连续排列，并且按 offset 有序。
+    // offset 是定长的，所以它的字节序同样要满足「字节序 == 数值序」。
     std::string encode_omap(const ObjectKey& key, uint32_t offset)
     {
         std::string out = encode_object(key);
@@ -162,34 +236,49 @@ namespace bs
         return out;
     }
 
+    // 按字节布局逐字段解析。每读一个字段前都做长度/格式校验，任何一步失败
+    // 立即返回 false，避免越界读。
     bool decode_object(std::string_view encoded, ObjectKey* out)
     {
+        // 至少要能容纳固定前缀，否则连 shard/pool/hash 都读不全。
         if (encoded.size() <= kPrefixLen) {
             return false;
         }
 
         std::size_t pos = 0;
+
+        // 第 1 个字段：shard(1 字节)。
+        // 读出无符号字节后减去 0x80，还原成有符号的 [-128, 127]。
         out->shard = static_cast<int32_t>(static_cast<unsigned char>(encoded[pos])) - 0x80;
         pos += 1;
 
+        // 第 2 个字段：pool(8 字节)。
+        // 读出 uint64 后减去 2^63，把 [0, 2^64) 映射回 int64 的范围。
         uint64_t pool = read_u64(encoded, pos);
         out->pool = static_cast<int64_t>(pool - 0x8000000000000000ull);
         pos += 8;
 
+        // 第 3 个字段：hash(4 字节)，本身无符号，直接读。
         out->hash = read_u32(encoded, pos);
         pos += 4;
 
+        // 第 4、5 个字段：nspace 和 name，都是 '!' 结尾的转义字符串。
+        // decode_escaped 会把 pos 推进到下一个字段的起点。
         if (!decode_escaped(encoded, &pos, &out->nspace)) {
             return false;
         }
         if (!decode_escaped(encoded, &pos, &out->name)) {
             return false;
         }
+
+        // 第 6 个字段：固定分隔符 '='。
         if (pos >= encoded.size() || encoded[pos] != '=') {
             return false;
         }
         ++pos;
 
+        // 第 7、8 个字段：snap 和 generation，各 8 字节。
+        // 后面还必须留 1 字节放 'o' 后缀，所以要求 pos + 16 < size。
         if (pos + 16 >= encoded.size()) {
             return false;
         }
@@ -198,18 +287,26 @@ namespace bs
         out->generation = read_u64(encoded, pos);
         pos += 8;
 
+        // 最后一个字节必须是 'o'，且之后不能再有多余字节。
         if (pos + 1 != encoded.size() || encoded[pos] != 'o') {
             return false;
         }
         return true;
     }
 
+    // omap 键的布局是：<对象键> | offset(4) | 'x'。
+    // 因此最短也得有 5 字节(4 字节 offset + 1 字节 'x')，且末字节必须是 'x'。
     bool decode_omap(std::string_view encoded, ObjectKey* out, uint32_t* offset)
     {
         if (encoded.size() < 5 || encoded.back() != 'x') {
             return false;
         }
+
+        // offset 位于倒数第 5 个字节开始的 4 个字节。
         *offset = read_u32(encoded, encoded.size() - 5);
+
+        // 去掉 offset 和 'x' 后，剩下的应该是一个完整的对象键(以 'o' 结尾)。
+        // 交给 decode_object 做全部字段的校验，避免在这里重复实现一遍。
         std::string_view object_part = encoded.substr(0, encoded.size() - 5);
         return decode_object(object_part, out);
     }

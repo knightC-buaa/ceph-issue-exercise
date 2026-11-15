@@ -37,15 +37,15 @@ JD 见 [`../jd-星辰天合.md`](../jd-星辰天合.md)，差距分析见 [`../g
 
 ## 练习索引
 
-| # | 单元 | 主题 | 难度 | Ceph issue | 状态 |
-|---|---|---|---|---|---|
-| 01 | [01-rocksdb-prefix-iteration](01-rocksdb-prefix-iteration/) | RocksDB 前缀迭代 | ★★ | 58463, 58274 | 代码完成（定位待补） |
-| 02 | [02-bluestore-key-encoding](02-bluestore-key-encoding/) | BlueStore 键编码与排序 | ★★ | 43174 | 待做 |
-| 03 | [03-bluestore-write-path-deferred](03-bluestore-write-path-deferred/) | BlueStore 写路径与 deferred | ★★★ | 64443, 68060 | 待做 |
-| 04 | 04-bluestore-allocator-coalescing | 分配器合并与碎片 | ★★ | 61949, 62815, 75028 | 未开始 |
-| 05 | 05-bluefs-log-replay | BlueFS 日志重放与并发 | ★★★ | 70747, 69481 | 未开始 |
-| 06 | 06-rocksdb-tuning-cf-sharding | RocksDB 调优与列族分片 | ★★★ | 64511, 70390, 71609 | 未开始 |
-| 加练 | 07-shared-blob-snapshot | 共享 Blob 与快照删除 | ★★★★ | 70390（部分） | 可选 |
+| #    | 单元                                                                  | 主题                        | 难度 | Ceph issue          | 状态                 |
+| ---- | --------------------------------------------------------------------- | --------------------------- | ---- | ------------------- | -------------------- |
+| 01   | [01-rocksdb-prefix-iteration](01-rocksdb-prefix-iteration/)           | RocksDB 前缀迭代            | ★★   | 58463, 58274        | 代码完成（定位待补） |
+| 02   | [02-bluestore-key-encoding](02-bluestore-key-encoding/)               | BlueStore 键编码与排序      | ★★   | 43174               | 待做                 |
+| 03   | [03-bluestore-write-path-deferred](03-bluestore-write-path-deferred/) | BlueStore 写路径与 deferred | ★★★  | 64443, 68060        | 待做                 |
+| 04   | 04-bluestore-allocator-coalescing                                     | 分配器合并与碎片            | ★★   | 61949, 62815, 75028 | 未开始               |
+| 05   | 05-bluefs-log-replay                                                  | BlueFS 日志重放与并发       | ★★★  | 70747, 69481        | 未开始               |
+| 06   | 06-rocksdb-tuning-cf-sharding                                         | RocksDB 调优与列族分片      | ★★★  | 64511, 70390, 71609 | 未开始               |
+| 加练 | 07-shared-blob-snapshot                                               | 共享 Blob 与快照删除        | ★★★★ | 70390（部分）       | 可选                 |
 
 难度口径：★★ 45–90 分钟；★★★ 90–150 分钟；★★★★ 2 小时以上，可选。
 
