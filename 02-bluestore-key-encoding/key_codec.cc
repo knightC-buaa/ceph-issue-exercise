@@ -168,7 +168,7 @@ namespace bs
         // 接近 1n + 1，更省空间。两种方案的取舍见 append_escaped 的注释。
         //
         // 语义：只追加，不覆盖 out；out 为 nullptr 时直接返回。
-        void append_escaped_double_space(std::string* out, std::string_view value)
+        [[maybe_unused]] void append_escaped_double_space(std::string* out, std::string_view value)
         {
             if (out == nullptr) {
                 return;
@@ -242,7 +242,7 @@ namespace bs
         //
         // 与旧的 decode_escaped 的区别：本函数只认全十六进制格式，不解析
         // '#'/'~' 转义，而且是覆盖语义而不是追加语义。
-        bool decode_escaped_double_space(std::string_view in, std::size_t* pPos, std::string* out)
+        [[maybe_unused]] bool decode_escaped_double_space(std::string_view in, std::size_t* pPos, std::string* out)
         {
             if (pPos == nullptr || out == nullptr) {
                 return false;
