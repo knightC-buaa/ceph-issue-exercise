@@ -16,6 +16,7 @@ namespace bs
     {
         constexpr char kSep = '!';
         constexpr char kHexDigits[] = "0123456789ABCDEF";
+        constexpr char kHexDigitsLower[] = "0123456789abcdef";
 
         // 把 uint64 拆成 8 个字节追加到 out。
         //
@@ -23,8 +24,9 @@ namespace bs
         // 「高位字节先写入」(大端)才满足这一点，因为 RocksDB 从左到右比较，
         // 先出现的字节就是最有意义的字节。
         //
-        // 当前实现从最低字节开始写(小端)：v & 0xff 是最低位，每轮右移 8 位，
-        // 依次写出低位到高位。
+        // 实现按大端写入：每轮用掩码 0xff00000000000000ull 取出当前最高
+        // 字节，右移 56 位后写出；再把 v 左移 8 位，让下一轮的最高字节
+        // 变成原来的次高字节。
         void append_u64(std::string* out, uint64_t v)
         {
             for (int i = 0; i < 8; ++i) {
@@ -76,7 +78,7 @@ namespace bs
         // shard 是有符号的 [-128, 127]。字节串比较是无符号的，所以要让有符号
         // 值的顺序在字节比较中保持正确，需要把值整体加上一个偏移，映射到
         // [0, 255](Ceph 的实现是 +0x80)。
-        // 这里直接把 int32_t 截成 char，只保留最低 8 位的原始值。
+        // 实现先把 shard 加上 0x80 平移到 [0, 255]，再截成 uint8_t 写入。
         void append_shard(std::string* out, int32_t shard)
         {
             out->push_back(static_cast<uint8_t>(shard + 0x80));
@@ -87,7 +89,7 @@ namespace bs
         // pool 是 int64_t，可能有负数。直接转成 uint64 会让负数落在无符号区间
         // 的最高端；要让有符号顺序和字节序一致，需要先加 2^63 偏移
         // (Ceph 里是 pool + 0x8000000000000000ull)。
-        // 这里只做了有符号到无符号的转换。
+        // 实现先转成 uint64 再加 2^63，把 int64 的顺序平移到 uint64 区间。
         void append_pool(std::string* out, int64_t pool)
         {
             append_u64(out, static_cast<uint64_t>(pool) + 0x8000000000000000ull);
@@ -95,24 +97,51 @@ namespace bs
 
         // 追加一个转义字符串，并在末尾写入 '!' 作为结束符。
         //
-        // 格式规定(和下面的 decode_escaped 对应)：
+        // 编码规则(和下面的 decode_escaped 互为逆操作)：
         //   - 字节 <= '#'(0x23)：写成 '#' + 两位小写十六进制，
         //     例如 '!' 写成 "#21"、'#' 写成 "#23"、0x00 写成 "#00"；
         //   - 字节 >= '~'(0x7e)：写成 '~' + 两位小写十六进制，
         //     例如 '~' 写成 "~7e"、0xff 写成 "~ff"；
-        //   - 其余可打印字节原样写入。
+        //   - 其余字节(0x24-0x7d，可打印中间区)原样写入。
         // 全部写完后统一追加 '!'。
         //
-        // 这样做有两个目的：
-        //   1. '!' 只可能作为结束符出现，解码时能无歧义地确定字符串边界；
-        //   2. 低位字节映射到 '#'(0x23) 附近、高位字节映射到 '~'(0x7e) 附近，
-        //      转义后的字节串仍保持原始字节的相对顺序，满足「编码顺序 ==
-        //      逻辑顺序」的约束。
+        // 这样编码满足两个不变量：
+        //   1. 自定界：'!' 本身 <= '#'，会被转义，所以内容里不会出现原样的
+        //      '!'；解码时遇到的第一个 '!' 必然是字段结束符。'#' 和 '~' 也
+        //      落在各自的转义区间里，永远不会以原样出现(标记会转义自己)，
+        //      解码无歧义。
+        //   2. 保序：低位字节以 '#'(0x23) 打头、高位字节以 '~'(0x7e) 打头、
+        //      中间区原样，三段的编码首字节严格递增(0x23 < 0x24-0x7d < 0x7e)；
+        //      同段内定长两位十六进制的字符序等于数值序；'!' = 0x21 小于
+        //      所有段的首字节，保证前缀串排在长串前。因此编码串的字典序
+        //      等于原始字节串的字典序。
+        //
+        // 为什么不用 append_escaped_double_space 的全十六进制编码：
+        // 全 hex 的实现和推理都简单，任意字节都安全，但恒定写 2n + 1 字节；
+        // 本方案对常见的可打印字符串(字母、数字、'-'、'_'、'.'、'/' 等)
+        // 几乎不膨胀，只有 <= '#' 或 >= '~' 的边界字节才变成 3 字节，整体
+        // 接近 1n + 1。RocksDB 的 key 要参与存储、比较和缓存，而对象名和
+        // nspace 绝大多数是可打印 ASCII，所以这里承担「两个标记 + 标记
+        // 自转义 + 阈值与保序」的复杂度，换取接近一半的空间。反过来，如果
+        // 数据大量是二进制字节、或更看重实现简单，全 hex 方案更合适。
         //
         // 本函数是写入端；对应的读取端是下面的 decode_escaped。
         void append_escaped(std::string* out, std::string_view value)
         {
-            out->append(value.data(), value.size());
+            for (char ch : value) {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                if (c <= '#') {
+                    out->push_back('#');
+                    out->push_back(kHexDigitsLower[c >> 4]);
+                    out->push_back(kHexDigitsLower[c & 0x0f]);
+                } else if (c >= '~') {
+                    out->push_back('~');
+                    out->push_back(kHexDigitsLower[c >> 4]);
+                    out->push_back(kHexDigitsLower[c & 0x0f]);
+                } else {
+                    out->push_back(ch);
+                }
+            }
             out->push_back('!');
         }
 
@@ -133,9 +162,10 @@ namespace bs
         //      字典序；'!' = 0x21 小于内容字符的最小值 '0' = 0x30，所以
         //      短串(前缀)排在长串前，和 std::string 的比较规则一致。
         //
-        // 与文件里 '#'/'~' 转义方案的区别：这里对每个字节都编码，不需要
-        // 标记字节，任意字节(含 '\0'、'!'、'#'、'~'、0xff)都安全，代价是
-        // 恒定 2 倍长度膨胀。
+        // 与文件里 '#'/'~' 转义方案(append_escaped)的区别：这里对每个字节
+        // 都编码，不需要标记字节，任意字节(含 '\0'、'!'、'#'、'~'、0xff)
+        // 都安全，代价是恒定写 2n + 1 字节；对可打印为主的字符串，转义方案
+        // 接近 1n + 1，更省空间。两种方案的取舍见 append_escaped 的注释。
         //
         // 语义：只追加，不覆盖 out；out 为 nullptr 时直接返回。
         void append_escaped_double_space(std::string* out, std::string_view value)
@@ -354,8 +384,8 @@ namespace bs
     std::string encode_object(const ObjectKey& key)
     {
         std::string out = encode_prefix(key);
-        append_escaped_double_space(&out, key.nspace);
-        append_escaped_double_space(&out, key.name);
+        append_escaped(&out, key.nspace);
+        append_escaped(&out, key.name);
         out.push_back('=');
         append_u64(&out, key.snap);
         append_u64(&out, key.generation);
@@ -401,11 +431,14 @@ namespace bs
         pos += 4;
 
         // 第 4、5 个字段：nspace 和 name，都是 '!' 结尾的转义字符串。
-        // decode_escaped 会把 pos 推进到下一个字段的起点。
-        if (!decode_escaped_double_space(encoded, &pos, &out->nspace)) {
+        // decode_escaped 是追加语义，所以先清空，保证 *out 被完整覆盖，
+        // 而不是在调用方传入的旧内容后面接着写。
+        out->nspace.clear();
+        out->name.clear();
+        if (!decode_escaped(encoded, &pos, &out->nspace)) {
             return false;
         }
-        if (!decode_escaped_double_space(encoded, &pos, &out->name)) {
+        if (!decode_escaped(encoded, &pos, &out->name)) {
             return false;
         }
 
