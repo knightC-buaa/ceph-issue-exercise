@@ -16,3 +16,5 @@ build/
 
 # hidden judging material
 .hidden-case/
+
+tmp*

@@ -30,7 +30,7 @@ prefix + '\0' + key
 | `Makefile` | `make test` 编译并运行 |
 
 ```bash
-cd ~/code/career/exercise/01-rocksdb-prefix-iteration
+cd 01-fix-simplified-issue/01-rocksdb-prefix-iteration
 make test
 ```
 
@@ -55,7 +55,7 @@ make test
 
 ### 3. 到真实 Ceph 源码里找同构实现和修复
 
-源码在 `~/code/openSource/ceph`。这一部分**不给文件、行号或 commit**，你自己找：
+源码在 `../../../../../openSource/ceph`。这一部分**不给文件、行号或 commit**，你自己找：
 
 - 从键布局 `prefix + '\0' + key` 入手，自己决定 grep 什么、看哪些文件。
 - 用 `git log` / `git blame` 找改动过这些路径的提交。

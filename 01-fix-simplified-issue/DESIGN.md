@@ -6,7 +6,7 @@
 
 | 文件 | 负责什么 |
 |---|---|
-| `exercise/README.md` | 索引、进度、60 分标准、难度口径 |
+| `01-fix-simplified-issue/README.md` | 索引、进度、60 分标准、难度口径 |
 | `<unit>/README.md` | 题面、约束、评分、岗位映射 |
 | `DESIGN.md` | 出题方法、测试规则、不剧透规则 |
 | `.hidden-case/<unit>/` | 隐藏用例、参考实现、真实 issue、上游锚点 |
@@ -42,8 +42,8 @@ common/
 6. **写隐藏用例**：放 `.hidden-case/<unit>/hidden_test.cc`；参考实现必须全过，骨架必须失败。
 7. **写单元 README**：只写现象、契约、任务、评分、岗位映射；不点函数、行号、commit、根因。
 8. **写 notes.md**：issue 号、本地缺陷、参考实现、隐藏用例清单、上游锚点。
-9. **更新根 README**：索引、状态、难度。
-10. **格式化并验证**：用 `/home/archer/code/.clang-format`；跑骨架（应失败）和参考（应全过）；用户确认后再提交。
+9. **更新本目录 README**：索引、状态、难度。
+10. **格式化并验证**：用 `../../../../.clang-format`；跑骨架（应失败）和参考（应全过）；用户确认后再提交。
 
 ## 4. 不剧透规则
 
@@ -102,16 +102,16 @@ common/
 - 只在 `master` 上提交；不要开新分支，除非用户明确要求。
 - 提交前先跑测试；只在用户要求时提交。
 - `.hidden-case/` 在 `.gitignore` 里，不进入仓库。
-- 新会话开始先读：`DESIGN.md` → 根 `README.md` → 目标单元的 `.hidden-case/<unit>/notes.md`。
+- 新会话开始先读：`DESIGN.md` → 本目录 `README.md` → 目标单元的 `.hidden-case/<unit>/notes.md`。
 
 ## 10. 新会话检查清单
 
-- [ ] 读了 `DESIGN.md`、根 `README.md`、目标单元 `notes.md`
+- [ ] 读了 `DESIGN.md`、本目录 `README.md`、目标单元 `notes.md`
 - [ ] 确认 `.hidden-case/` 存在，参考实现能过隐藏用例
 - [ ] 没有把 issue / 缺陷 / 上游锚点写进单元 README
 - [ ] 骨架 `make test` 有可读失败；参考实现 public + hidden 全过
 - [ ] 公开测试命名中性、没有解释性注释
-- [ ] 更新了根 README 索引和状态
+- [ ] 更新了本目录 README 索引和状态
 - [ ] 用户确认后才提交
 
 ## 11. 单元 README 模板
@@ -128,12 +128,12 @@ common/
 <文件表>
 
 ## 运行
-cd ~/code/career/exercise/NN-...
+cd 01-fix-simplified-issue/NN-...
 make test
 
 ## 任务
 1. 定位并修复 <skeleton>，make test 全过
-2. 到 ~/code/openSource/ceph 自己定位实现和修复，写 定位.md
+2. 到 `../../../../openSource/ceph` 自己定位实现和修复，写 定位.md
 3. 约束
 
 ## 评分
@@ -159,7 +159,7 @@ JD / 面试 / 线上观测
 - 参考实现只放 `.cc`，头文件复用单元目录的 `<skeleton>.h`；不要复制一份头文件，避免两处漂移。
 - 隐藏测试复用 `../../common/test_util.h` 和单元 `test_fixture.h`；`run.sh` 用 `-I"$unit"` 找到它们。
 
-`run.sh` 用法：
+`run.sh` 用法（在本目录下执行）：
 
 ```bash
 ./.hidden-case/NN-topic/run.sh              # 判用户当前代码

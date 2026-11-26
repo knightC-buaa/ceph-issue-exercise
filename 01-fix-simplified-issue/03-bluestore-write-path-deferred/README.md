@@ -28,7 +28,7 @@ BlueStore 的写路径要同时维护两份状态：
 | `Makefile` | `make test` 编译并运行 |
 
 ```bash
-cd ~/code/career/exercise/03-bluestore-write-path-deferred
+cd 01-fix-simplified-issue/03-bluestore-write-path-deferred
 make test
 ```
 
@@ -57,7 +57,7 @@ make test
 
 ### 2. 到真实 Ceph 源码里找同构实现和修复
 
-源码在 `~/code/openSource/ceph`。这一部分**不给文件、行号或 commit**，你自己找：
+源码在 `../../../../../openSource/ceph`。这一部分**不给文件、行号或 commit**，你自己找：
 
 - 从“数据与元数据的提交顺序、覆盖写、掉电恢复”入手，自己决定 grep 什么、看哪些文件。
 - 用 `git log` / `git blame` 找改动过这些路径的提交。
