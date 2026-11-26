@@ -49,5 +49,5 @@
 
 ## 已有记录
 
-- [tmp-fix_83356-aborted.md](tmp-fix_83356-aborted.md) — #83356，EC recovery 在 `get_sparse_buffer` 中的 abort；当前分支 `fix-83356`，失败测试已就位。
+- [tmp-fix-83356-aborted.md](tmp-fix-83356-aborted.md) — #83356，EC recovery 在 `get_sparse_buffer` 中的 abort；当前分支 `fix-83356`，失败测试已就位。
 - [fix-76721.md](fix-76721.md) — #76721，`osdmaptool --print map.336` 退出阶段 SIGSEGV；已完成稳定复现，待定位。
