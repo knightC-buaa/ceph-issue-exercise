@@ -1,7 +1,7 @@
 # Ceph 学习者模型索引
 
 > 本目录是「用户 Ceph 掌握程度」的 SSOT（唯一权威来源），由 Ceph Tutor 在每次检查点后维护。
-> 讲解规则见 [../../.claude/output-styles/ceph-tutor.md](../../.claude/output-styles/ceph-tutor.md)，理论依据见 [../notes/03-自适应学习理论.md](../notes/03-自适应学习理论.md)。
+> 讲解规则见 [../.claude/output-styles/ceph-tutor.md](../.claude/output-styles/ceph-tutor.md)，理论依据见 [../notes/03-自适应学习理论.md](../notes/03-自适应学习理论.md)。
 > 本索引只放全局画像、更新约定和主题索引；每个组件的具体状态放在各自独立的主题文件里。
 
 ## 更新约定
@@ -24,13 +24,15 @@
 - 背景（用户自述）：约 6 年 C++/存储引擎经验（RocksDB、Redis、Pika 等）；分布式存储与 Ceph 从零开始学；目标是在 Ceph 上游拿到一次能合入的提交，同时建立可独立调试的 Ceph 理解。
 - 可借用的旧经验钩子：LSM/WAL/compaction、RocksDB 元数据存储选型、C++ 调试、文件系统 inode/dentry 概念、有限域与纠删码数学（已写笔记）。
 - 讲解偏好：引导式、先通俗后严谨、分层讲解、每层一个检查点；宁可绕路也要跟上思路；被一次性代劳会失去参与感。
+- 理解新概念习惯：先弄清单词本身的含义及与相关词的联系/区别（如 `subvolume` 与 `volume`、`stub`、`is_migrating()`、`epid`/`epdata`、`rs`、`rule_type_is_msr`），再结合一个最小例子抓住核心机制语义；不求细节面面俱到。
+- 横向迁移偏好：优先把新机制对照到已熟悉的组件（如 MDS `mkdir` 的“内存 → 日志 → 回复 → 异步刷 metadata pool”对照 RocksDB 的“memtable → WAL → ACK → 异步 flush SST”），并说明类比在哪里成立、哪里不成立。
 - 当前任务：CephFS MDS issue #80530（`dump inode` 在启动早期触发 `SnapClient::filter` 断言），以及后续 MDS 机制学习。
 
 ## 主题索引
 
 | 主题 | 文件 | 当前摘要 | 最近更新 |
 |---|---|---|---|
-| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；admin socket 入口、MDLog/journal、启动状态机到状态 2，其余 MDS 内部机制多为状态 1 待验证 | 2026-12-16 |
+| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，第 5 站三条件合流与修复方案选择 | 2026-12-18 |
 | CephFS | [cephfs.md](cephfs.md) | 元数据与数据分离：状态 1，待验证 | 2026-12-15 |
 | RADOS 与集群角色 | [rados.md](rados.md) | 对象、OSD、PG、MON、MGR、MDS 分工：状态 1，待验证 | 2026-12-15 |
 | OSD | [osd.md](osd.md) | 尚未讲解 | — |
@@ -40,4 +42,4 @@
 ## 当前焦点
 
 - 主题：MDS（[mds.md](mds.md)）
-- 进行中的检查点：为什么不能在 `cached_version == 0` 时让 `SnapClient::filter()` 直接返回空集合，而要用断言让进程崩？
+- 进行中的检查点：三条触发条件已串通，修复方向选哪一个（A 在 `CInode::dump` 检查 `snapclient->is_synced()`；B 直接读 `srnode.is_subvolume()`；C 非 active 拒绝 `dump inode`），理由是什么？
