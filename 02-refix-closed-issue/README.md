@@ -26,11 +26,13 @@ git rev-parse --short HEAD
 
 ---
 
-## 题目 1：allocator 区间删除（两个子题）— src/os/bluestore/
+## 题目 1：allocator 区间删除（BtreeAllocator）— src/os/bluestore/
 
 **Issue**：80417
 
-**症状**：`BtreeAllocator` 和 `Btree2Allocator` 的单元测试中，部分用例失败。失败信息会给出预期的回调和实际回调序列。
+**状态**：已完成，记录见 [fix-80417.md](/home/archer/code/idea/ai-store/exercise/02-refix-closed-issue/fix-80417.md)。
+
+**症状**：`BtreeAllocator` 的单元测试中，部分用例失败。失败信息会给出预期的回调和实际回调序列。
 
 ### 1A. BtreeAllocator
 
@@ -50,31 +52,13 @@ build/bin/unittest_alloc --gtest_filter='BtreeAllocator.*'
 - 预期：部分用例失败。
 - 注意：不要读测试文件里的注释，也不要看 checkout 时的 commit subject。
 
-### 1B. Btree2Allocator
-
-- 起跑点：`51c63ca190d`
-- 构建：
-
-```bash
-ninja -C build unittest_alloc
-```
-
-- 运行：
-
-```bash
-build/bin/unittest_alloc --gtest_filter='Btree2Allocator.*'
-```
-
-- 预期：部分用例失败。
-- 注意：不要读测试文件里的注释，也不要看 checkout 时的 commit subject。
-
-> 两个子题使用不同起跑点，分别运行对应 allocator 的用例，互不依赖。
-
 ---
 
 ## 题目 2：blob merge 断言 — src/os/bluestore/
 
 **Issue**：72848
+
+**状态**：短期暂无计划推进练习/重新修复。
 
 **症状**：clone/merge blob 的单元测试在断言处 abort。根据 abort 的调用栈和断言信息定位。
 
@@ -100,6 +84,8 @@ build/bin/unittest_bluestore_types --gtest_filter='ExtentMapFixture.merge_blob*'
 
 **Issue**：79141
 
+**状态**：短期暂无计划推进练习/重新修复。
+
 **症状**：page size 为 16K 的主机上，OSD 启动时 BlueFS 断言失败并 abort；4K page 主机正常。
 
 - 起跑点：`8c4e1ceef37`
@@ -123,6 +109,8 @@ build/bin/ceph_test_bluefs --gtest_filter='BlueFS_wal.*'
 ## 题目 4：小尺寸块设备关闭时崩溃 — src/blk/
 
 **Issue**：76354
+
+**状态**：短期暂无计划推进练习/重新修复。
 
 **症状**：`ceph-bluestore-tool` 打开一个尺寸异常小的块设备时，关闭阶段断言失败并 abort，日志形如 `is_valid_io 0~1000 block_size 1000 size 0`；正常尺寸的设备不受影响。
 
