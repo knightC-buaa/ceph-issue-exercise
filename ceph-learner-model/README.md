@@ -6,7 +6,7 @@
 
 ## 更新约定
 
-- 最近更新：2026-12-20
+- 最近更新：2026-12-21
 - 状态等级：
   - `0` 未接触：没讲过或没听过。
   - `1` 有印象：听过定义、看过词表，但还没答对过检查点。
@@ -32,7 +32,7 @@
 
 | 主题 | 文件 | 当前摘要 | 最近更新 |
 |---|---|---|---|
-| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，subvolume 到状态 2；#80530 已按方案 B 实现并提交，决定保留嵌套 subvolume 新语义 `true`，待 CI 跑回归测试 | 2026-12-20 |
+| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，subvolume 到状态 2；#80530 已按方案 B 实现并提交，两个回归用例已在本地 `vstart_runner.py` 通过，待上游 PR/CI | 2026-12-21 |
 | CephFS | [cephfs.md](cephfs.md) | 元数据与数据分离：状态 1，待验证 | 2026-12-15 |
 | RADOS 与集群角色 | [rados.md](rados.md) | 对象、OSD、PG、MON、MGR、MDS 分工：状态 1，待验证 | 2026-12-15 |
 | OSD | [osd.md](osd.md) | 尚未讲解 | — |

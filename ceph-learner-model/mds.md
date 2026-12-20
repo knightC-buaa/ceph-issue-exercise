@@ -1,7 +1,7 @@
 # 主题：MDS（含快照子系统）
 
 > 所属索引：[README.md](README.md)
-> 最近更新：2026-12-20
+> 最近更新：2026-12-21
 
 ## 当前判断
 
@@ -9,7 +9,7 @@
 - SnapClient 到状态 `3`：能说清第 2→3 站时间线联系，并说明 `cached_version == 0` 时不能返回空集合的原因（未初始化状态无法判断结果，不能拿空集合冒充正确答案）。
 - snaprealm、`past_parent_snaps` 到状态 `3`：能判断跨域 rename 后旧父域快照 `s2` 进入 `past_parent_snaps`、自己的快照 `s1` 留在 `srnode.snaps`；能预测 `s2` 已删除但名单残留时，重建缓存会经 `filter()` 把 `s2` 过滤掉。
 - subvolume 与快照域关系到状态 `2`：判断 `is_subvolume` 应直接看快照域锚点与 `srnode.is_subvolume()`，并识别 `SnapClient` 同步与否不影响该判断；主动关注历史嵌套 subvolume 兼容和其他 `get_subvolume_ino()` 调用方边界。
-- #80530 已完成方案 B 实现并提交：Ceph 提交 `3352b6e245a`；vstart 中 replay 场景不再崩溃且 `active` 结果正确；teuthology 回归测试 `test_dump_inode_during_replay` 已添加，待 CI/测试环境执行。
+- #80530 已完成方案 B 实现并提交：Ceph 提交 `3b7cc95c91c`；vstart 中 replay 场景不再崩溃且 `active` 结果正确；两个 teuthology 回归测试已通过本地 `vstart_runner.py` 实际执行，待上游 PR/CI。
 - 其余 MDS 内部机制（快照域、线程锁）多为状态 `1` 低置信度，尚未经检查点验证。
 - 下一步默认策略：每层只讲 1 个新概念；术语先挂到旧经验上；每个概念讲完用预测题验证，不默认已掌握。
 
@@ -28,7 +28,7 @@
 | 快照 | snaprealm、`past_parent_snaps` | 3 | 中 | 2026-12-18 | 场景一：答对最小例子（`s2` 进入 moved_y 的 `past_parent_snaps`，`s1` 留在自己的 `srnode.snaps`）。场景二：答对删除场景（`s2` 已删除但名单残留时，重建缓存经 `filter()` 过滤掉 `s2`） |
 | 快照 | SnapServer、快照表、MDSTableClient 的状态门控 | 1 | 低 | 2026-12-16 | 知道 SnapServer 是权威服务端；MDSTableClient 在状态低于 RESOLVE 时挂起/丢弃应答已讲解但未单独验证 |
 | 快照 | subvolume（子卷）与快照域的关系 | 2 | 中 | 2026-12-20 | 能判断 `is_subvolume` 直接看快照域锚点 + `srnode.is_subvolume()`；理解 `SnapClient` 同步进度不影响该判断；主动判断旧 `dump` 对内层 subvolume 根输出 `false` 不符合字段语义；经提示后修正时间线（2020-08 才引入 `ceph.dir.subvolume` 标记） |
-| MDS | #80530 修复方案（方案 B）与验证 | 2 | 中 | 2026-12-20 | 拒绝 A 的临时误报；选择修正版 B；明确决定保留新语义 `true`、不为嵌套 subvolume 旧输出做兼容；完成提交 `3352b6e245a` 与 vstart 前后对比验证；teuthology 用例待 CI 执行 |
+| MDS | #80530 修复方案（方案 B）与验证 | 2 | 中 | 2026-12-21 | 拒绝 A 的临时误报；选择修正版 B；明确决定保留新语义 `true`、不为嵌套 subvolume 旧输出做兼容；完成提交 `3b7cc95c91c` 与 vstart 前后对比验证；两个 teuthology 用例已在本地 `vstart_runner.py` 通过，待上游 CI |
 
 ## 已知误解 / 待澄清
 
@@ -59,5 +59,6 @@
 | 2026-12-19 | 修复方案 A 讨论 | 用户指出 A 本质是提前拦截、避免走到 `filter()`，代价是 `is_subvolume` 可能临时输出错误值；方向判断正确 | 确认并补充：`cached_subvolume_ino` 计算本身不依赖 SnapClient，错误来自跳过整个 `get_subvolume_ino()`；待决定是否接受该窗口误差 |
 | 2026-12-19 | 修复方向取舍 | 用户拒绝方案 A：状态误报不符合 `dump` 语义；要求解释方案 B | 转入方案 B 解释，重点说明 `realm->srnode.is_subvolume()` 的子孙误报陷阱与修正写法 |
 | 2026-12-19 | 修复方案文档更新 | 用户要求把「否定 A 的理由」和「修正版 B」写入 fix-80530.md 的 2.5.1 | 2.5.1 已更新：A 标记已否定，B 改为锚点检查 + `srnode.is_subvolume()` 并标推荐；待最终定稿 |
-| 2026-12-19 | 修复方案定案与实现 | 追问 `SnapClient` 未同步时能否给出正确 `is_subvolume`，关注历史嵌套 subvolume 与其他 `get_subvolume_ino()` 调用方边界；确定方案 B；完成提交 `3352b6e245a`、vstart 复验与 teuthology 用例新增 | subvolume 概念升到状态 2（置信度中）；修复方案检查点通过；下一步在 CI 运行回归测试并完成上游 PR |
+| 2026-12-19 | 修复方案定案与实现 | 追问 `SnapClient` 未同步时能否给出正确 `is_subvolume`，关注历史嵌套 subvolume 与其他 `get_subvolume_ino()` 调用方边界；确定方案 B；完成提交（后续并入嵌套用例后为 `3b7cc95c91c`）、vstart 复验与 teuthology 用例新增 | subvolume 概念升到状态 2（置信度中）；修复方案检查点通过；下一步在 CI 运行回归测试并完成上游 PR |
 | 2026-12-20 | 历史嵌套 subvolume 与兼容性决策 | 判断旧 `dump` 对内层 subvolume 根输出 `false` 是错误；修正时间线为 2020-08 标记引入后才可能嵌套；追问具体构造方式并决定保留新语义 `true`；要求将“先内后外手工写 vxattr 可造出嵌套、概率极低”写入 `fix-80530.md` 2.5.3 | 维持 subvolume 状态 2（置信度中，证据增强）；嵌套构造与决策已写入文档 |
+| 2026-12-21 | 本地 vstart_runner 运行 80530 回归测试 | 安装 teuthology（uv + 清华镜像）并解决本地 FUSE/helper/setfattr 环境问题；两个用例 `test_dump_inode_nested_subvolume`、`test_dump_inode_during_replay` 均实际运行通过 | 回归测试证据补全；待创建上游 PR/CI |
