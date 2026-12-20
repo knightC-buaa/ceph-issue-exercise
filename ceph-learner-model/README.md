@@ -6,7 +6,7 @@
 
 ## 更新约定
 
-- 最近更新：2026-12-15
+- 最近更新：2026-12-20
 - 状态等级：
   - `0` 未接触：没讲过或没听过。
   - `1` 有印象：听过定义、看过词表，但还没答对过检查点。
@@ -32,7 +32,7 @@
 
 | 主题 | 文件 | 当前摘要 | 最近更新 |
 |---|---|---|---|
-| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，第 5 站三条件合流与修复方案选择 | 2026-12-18 |
+| MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，subvolume 到状态 2；#80530 已按方案 B 实现并提交，决定保留嵌套 subvolume 新语义 `true`，待 CI 跑回归测试 | 2026-12-20 |
 | CephFS | [cephfs.md](cephfs.md) | 元数据与数据分离：状态 1，待验证 | 2026-12-15 |
 | RADOS 与集群角色 | [rados.md](rados.md) | 对象、OSD、PG、MON、MGR、MDS 分工：状态 1，待验证 | 2026-12-15 |
 | OSD | [osd.md](osd.md) | 尚未讲解 | — |
@@ -42,4 +42,4 @@
 ## 当前焦点
 
 - 主题：MDS（[mds.md](mds.md)）
-- 进行中的检查点：三条触发条件已串通，修复方向选哪一个（A 在 `CInode::dump` 检查 `snapclient->is_synced()`；B 直接读 `srnode.is_subvolume()`；C 非 active 拒绝 `dump inode`），理由是什么？
+- 进行中的检查点：其他调用 `get_subvolume_ino()` 的路径如果发生在 replay 早期，是否仍可能触发同样的断言？本次为什么只把 `CInode::dump` 解耦？
