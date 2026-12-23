@@ -1,11 +1,12 @@
 # 项目规则
 
-## 1. 文件引用使用绝对路径
+## 1. 文件引用路径规则
 
-1. 本项目下的所有文件引用一律使用绝对路径，不使用相对路径。
-2. 适用场景包括：回复中的代码引用、Markdown 文档中的链接、提交说明与笔记中的路径。
-3. 行号锚点写法示例：`[SnapRealm.cc:150](/home/archer/code/openSource/ceph/src/mds/SnapRealm.cc#L150)`。
-4. 原因：当前工作区只打开了 `ai-store`，相对路径或超出工作区的相对路径在编辑器中可能无法点击跳转，绝对路径可以稳定打开目标文件。
+1. 回复中的文件引用：使用绝对路径，行号锚点示例：`[SnapRealm.cc:150](/home/archer/code/openSource/ceph/src/mds/SnapRealm.cc#L150)`。
+2. Markdown 文档中的链接：使用相对于当前文档的相对路径，例如 `[fs_types.cc:45](../../../../openSource/ceph/src/common/fs_types.cc#L45)`。
+   - 原因：VS Code 把以 `/` 开头的 Markdown 链接按工作区根目录解析，绝对路径会被拼成 `/home/archer/code/idea/ai-store/home/archer/...` 而打不开。
+3. Markdown 文档中仅作说明的纯文本路径（如工作目录）：可使用绝对路径。
+4. 提交说明（commit message / PR 描述）中引用仓库文件：使用相对仓库根目录的路径，不写本机绝对路径。
 
 ## 2. Python 环境与依赖管理统一使用 uv
 

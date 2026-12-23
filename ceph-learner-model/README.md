@@ -6,7 +6,7 @@
 
 ## 更新约定
 
-- 最近更新：2026-12-21
+- 最近更新：2026-12-24
 - 状态等级：
   - `0` 未接触：没讲过或没听过。
   - `1` 有印象：听过定义、看过词表，但还没答对过检查点。
@@ -34,12 +34,17 @@
 |---|---|---|---|
 | MDS（含快照子系统） | [mds.md](mds.md) | 当前主攻；SnapClient、snaprealm/past_parent_snaps 到状态 3，subvolume 到状态 2；#80530 已按方案 B 实现并提交，两个回归用例已在本地 `vstart_runner.py` 通过，待上游 PR/CI | 2026-12-21 |
 | CephFS | [cephfs.md](cephfs.md) | 元数据与数据分离：状态 1，待验证 | 2026-12-15 |
+| MDS 元数据路 | [mds-io.md](mds-io.md) | 当前主攻；第 1–2 节检查点均答对，租约到期惰性检查已讲，2.3 场景升级题待答 | 2026-12-24 |
+| CephFS 一次完整的读写 | [cephfs-io.md](cephfs-io.md) | **已毕业**（2026-12-23）：第 1–7 节全过，复述题一次通过；下一步方向待选 | 2026-12-23 |
 | RADOS 与集群角色 | [rados.md](rados.md) | 对象、OSD、PG、MON、MGR、MDS 分工：状态 1，待验证 | 2026-12-15 |
-| OSD | [osd.md](osd.md) | 尚未讲解 | — |
+| OSD | [osd.md](osd.md) | 已开讲：对外行为唤醒为状态 1，笔记 05 建立 | 2026-12-23 |
 | CRUSH | [crush.md](crush.md) | 尚未讲解 | — |
-| BlueStore | [bluestore.md](bluestore.md) | 尚未讲解 | — |
+| BlueStore | [bluestore.md](bluestore.md) | 定位（裸设备 + RocksDB）已讲，检查点待答 | 2026-12-23 |
 
 ## 当前焦点
 
-- 主题：MDS（[mds.md](mds.md)）
-- 进行中的检查点：其他调用 `get_subvolume_ino()` 的路径如果发生在 replay 早期，是否仍可能触发同样的断言？本次为什么只把 `CInode::dump` 解耦？
+- 主题：MDS 元数据路（[mds-io.md](mds-io.md)），笔记 [06-MDS元数据路.md](../notes/06-MDS元数据路.md)
+- 进行中的检查点：fd 未关、租约 30 秒到期、无人改动，继续用 fd `read` 会向 MDS 发元数据请求吗？租约过期影响的到底是什么？
+- 已毕业：CephFS 一次完整的读写（[cephfs-io.md](cephfs-io.md)，2026-12-23；含第 8 节客户端死亡处理）
+- BlueStore：用户决定移到新会话（[bluestore.md](bluestore.md) 检查点挂起）
+- 挂起（MDS #80530）：其他调用 `get_subvolume_ino()` 的路径如果发生在 replay 早期，是否仍可能触发同样的断言？本次为什么只把 `CInode::dump` 解耦？
